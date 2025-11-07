@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-gray-100">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ministry Dashboard - Labfrica</title>
+    <!-- 1. Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      // 2. Configure Tailwind with brand colors
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Inter", "sans-serif"],
+            },
+            colors: {
+              "brand-green": "#008751",
+            },
+          },
+        },
+      };
+    </script>
+    <!-- 3. Pre-load "Inter" font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <!-- 4. Load Chart.js for the dashboard chart -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  </head>
+  <body class="h-full font-sans">
+    <!--
+      *************************************************
+      * AUTH GUARD
+      * This script runs first. It checks if the user
+      * is logged in as 'MINISTRY'. If not, it
+      * redirects them to the login page.
+      *************************************************
+    -->
+    <script type="module">
+      // 1. Get token from localStorage
+      const token = localStorage.getItem("token");
+
+      // 2. Helper function to parse JWT
+      // (This is a simple version, not a full verification)
+      function decodeToken(token) {
+        try {
+          // Get the payload (the middle part of the token)
+          const payload = token.split(".")[1];
+          // Decode it from Base64
+          return JSON.parse(atob(payload));
+        } catch (e) {
+          return null;
+        }
+      }
+
+      // 3. Check token and role
+      if (!token) {
+        // No token found, redirect
+        // FIX: Use './index.html' for a valid relative URL
+        window.location.href = "./index.html";
+      } else {
+        const user = decodeToken(token);
+        if (!user || user.role !== "MINISTRY") {
+          // Token is invalid or user is not 'MINISTRY'
+          localStorage.removeItem("token"); // Clear bad token
+          // FIX: Use './index.html' for a valid relative URL
+          window.location.href = "./index.html";
+        }
+      }
+      // If all checks pass, the page continues to load.
+    </script>
+
+    <div class="min-h-full">
+      <!-- Header Navigation -->
+      <nav class="bg-white shadow-md">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div class="flex h-16 items-center justify-between">
+            <!-- Left Side: Logo/Title -->
+            <div class="flex items-center">
+              <div class="flex-shrink-0">
+                <h1 class="text-2xl font-bold text-brand-green">
+                  Labfrica Ministry Portal
+                </h1>
+              </div>
+            </div>
+            <!-- Right Side: Logout Button -->
+            <div class="ml-4 flex items-center md:ml-6">
+              <button
+                id="logout-button"
+                type="button"
+                class="rounded-md bg-brand-green px-4 py-2 text-sm font-medium text-white hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
+              >
+                Log Out
+              </button>
+            </div>
+          </div>
+        </div>
+      </nav>
+
+      <!-- Main Content Area -->
+      <main class="py-10">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <!-- Dashboard Loading State -->
+          <div
+            id="dashboard-loading-spinner"
+            class="flex items-center justify-center py-12"
+          >
+            <svg
+              class="animate-spin h-8 w-8 text-brand-green"
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 24 24"
+            >
+              <circle
+                class="opacity-25"
+                cx="12"
+                cy="12"
+                r="10"
+                stroke="currentColor"
+                stroke-width="4"
+              ></circle>
+              <path
+                class="opacity-75"
+                fill="currentColor"
+                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+              ></path>
+            </svg>
+            <p class="ml-3 text-lg text-gray-700">Loading Dashboard Data...</p>
+          </div>
+
+          <!-- Dashboard Content (Hidden until data loads) -->
+          <div id="dashboard-content" class="hidden">
+            <!-- 1. KPI Cards -->
+            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+              <!-- Card 1: Total Labs -->
+              <div class="overflow-hidden rounded-xl bg-white shadow-xl">
+                <div class="p-6">
+                  <p class="text-sm font-medium text-gray-500">Total Labs</p>
+                  <p
+                    id="kpi-total-labs"
+                    class="mt-1 text-3xl font-semibold text-brand-green"
+                  >
+                    --
+                  </p>
+                </div>
+              </div>
+              <!-- Card 2: Total Tests -->
+              <div class="overflow-hidden rounded-xl bg-white shadow-xl">
+                <div class="p-6">
+                  <p class="text-sm font-medium text-gray-500">
+                    Total Tests Reported
+                  </p>
+                  <p
+                    id="kpi-total-tests"
+                    class="mt-1 text-3xl font-semibold text-brand-green"
+                  >
+                    --
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Action Buttons -->
+            <div class="mt-8">
+              <button
+                id="open-register-modal-button"
+                type="button"
+                class="rounded-md bg-brand-green px-4 py-2 text-sm font-medium text-white shadow-sm hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
+              >
+                + Register New Lab
+              </button>
+            </div>
+
+            <!-- 3. Dashboard Charts & Tables Grid -->
+            <div class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
+              <!-- Left Column: Real-time Feed -->
+              <div
+                class="overflow-hidden rounded-xl bg-white shadow-xl lg:col-span-2"
+              >
+                <div class="p-6">
+                  <h3 class="text-lg font-medium text-gray-900">
+                    Real-time Feed
+                  </h3>
+                  <div class="mt-4 flow-root">
+                    <table class="min-w-full divide-y divide-gray-200">
+                      <thead class="bg-gray-50">
+                        <tr>
+                          <th
+                            scope="col"
+                            class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500"
+                          >
+                            Lab
+                          </th>
+                          <th
+                            scope="col"
+                            class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500"
+                          >
+                            Test Type
+                          </th>
+                          <th
+                            scope="col"
+                            class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500"
+                          >
+                            Result
+                          </th>
+                          <th
+                            scope="col"
+                            class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500"
+                          >
+                            Time
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody
+                        id="recent-results-table-body"
+                        class="divide-y divide-gray-200 bg-white"
+                      >
+                        <!-- JS will insert rows here -->
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right Column: Tests by Region -->
+              <div
+                class="overflow-hidden rounded-xl bg-white shadow-xl lg:col-span-1"
+              >
+                <div class="p-6">
+                  <h3 class="text-lg font-medium text-gray-900">
+                    Tests by Region
+                  </h3>
+                  <div class="mt-4">
+                    <canvas id="region-chart-canvas"></canvas>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. All Labs List -->
+            <div class="mt-8 overflow-hidden rounded-xl bg-white shadow-xl">
+              <div class="p-6">
+                <h3 class="text-lg font-medium text-gray-900">
+                  All Registered Laboratories
+                </h3>
+                <div class="mt-4 flow-root">
+                  <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                      <thead class="bg-gray-50">
+                        <tr>
+                          <th
+                            scope="col"
+                            class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500"
+                          >
+                            Name
+                          </th>
+                          <th
+                            scope="col"
+                            class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500"
+                          >
+                            Region
+                          </th>
+                          <th
+                            scope="col"
+                            class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500"
+                          >
+                            City
+                          </th>
+                          <th
+                            scope="col"
+                            class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500"
+                          >
+                            Tests Run
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody
+                        id="all-labs-table-body"
+                        class="divide-y divide-gray-200 bg-white"
+                      >
+                        <!-- JS will insert rows here -->
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <!-- End Dashboard Content -->
+        </div>
+      </main>
+    </div>
+
+    <!--
+      *************************************************
+      * REGISTER LAB MODAL
+      * This is hidden by default and shown when the
+      * "Register New Lab" button is clicked.
+      *************************************************
+    -->
+    <div
+      id="register-lab-modal"
+      class="hidden fixed inset-0 z-10 overflow-y-auto"
+      aria-labelledby="modal-title"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        class="flex min-h-screen items-end justify-center px-4 pt-4 pb-20 text-center sm:block sm:p-0"
+      >
+        <!-- Modal Backdrop -->
+        <div
+          id="modal-backdrop"
+          class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity"
+          aria-hidden="true"
+        ></div>
+
+        <!-- Modal Content -->
+        <span
+          class="hidden sm:inline-block sm:h-screen sm:align-middle"
+          aria-hidden="true"
+          >&#8203;</span
+        >
+        <div
+          class="inline-block transform overflow-hidden rounded-lg bg-white text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:align-middle"
+        >
+          <form id="register-lab-form">
+            <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+              <h3
+                class="text-lg font-medium leading-6 text-gray-900"
+                id="modal-title"
+              >
+                Register a New Laboratory
+              </h3>
+              <div class="mt-4 space-y-4">
+                <!-- Form Error Message -->
+                <div
+                  id="register-lab-error-message"
+                  class="hidden p-3 text-sm text-red-700 bg-red-100 rounded-md"
+                ></div>
+
+                <!-- Form Row: Name -->
+                <div>
+                  <label
+                    for="lab-name"
+                    class="block text-sm font-medium text-gray-700"
+                    >Lab Name</label
+                  >
+                  <input
+                    type="text"
+                    name="lab-name"
+                    id="lab-name"
+                    required
+                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500"
+                  />
+                </div>
+                <!-- Form Grid: Region & City -->
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label
+                      for="lab-region"
+                      class="block text-sm font-medium text-gray-700"
+                      >Region</label
+                    >
+                    <input
+                      type="text"
+                      name="lab-region"
+                      id="lab-region"
+                      required
+                      class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      for="lab-city"
+                      class="block text-sm font-medium text-gray-700"
+                      >City</label
+                    >
+                    <input
+                      type="text"
+                      name="lab-city"
+                      id="lab-city"
+                      required
+                      class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500"
+                    />
+                  </div>
+                </div>
+                <!-- Form Grid: Lat & Lng -->
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label
+                      for="lab-latitude"
+                      class="block text-sm font-medium text-gray-700"
+                      >Latitude</label
+                    >
+                    <input
+                      type="number"
+                      step="any"
+                      name="lab-latitude"
+                      id="lab-latitude"
+                      required
+                      class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      for="lab-longitude"
+                      class="block text-sm font-medium text-gray-700"
+                      >Longitude</label
+                    >
+                    <input
+                      type="number"
+                      step="any"
+                      name="lab-longitude"
+                      id="lab-longitude"
+                      required
+                      class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500"
+                    />
+                  </div>
+                </div>
+                <!-- Form Row: Email -->
+                <div>
+                  <label
+                    for="lab-email"
+                    class="block text-sm font-medium text-gray-700"
+                    >Lab User Email</label
+                  >
+                  <input
+                    type="email"
+                    name="lab-email"
+                    id="lab-email"
+                    required
+                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500"
+                  />
+                </div>
+                <!-- Form Row: Password -->
+                <div>
+                  <label
+                    for="lab-password"
+                    class="block text-sm font-medium text-gray-700"
+                    >Initial Password</label
+                  >
+                  <input
+                    type="password"
+                    name="lab-password"
+                    id="lab-password"
+                    required
+                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500"
+                  />
+                </div>
+              </div>
+            </div>
+            <!-- Modal Footer: Buttons -->
+            <div
+              class="bg-gray-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6"
+            >
+              <button
+                id="register-lab-submit-button"
+                type="submit"
+                class="inline-flex w-full justify-center rounded-md border border-transparent bg-brand-green px-4 py-2 text-base font-medium text-white shadow-sm hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 sm:ml-3 sm:w-auto sm:text-sm disabled:opacity-50"
+              >
+                <!-- Spinner (hidden) -->
+                <svg
+                  id="register-lab-spinner"
+                  class="hidden animate-spin -ml-1 mr-3 h-5 w-5 text-white"
+                  xmlns="http://www.w3.org/2000/svg"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                >
+                  <circle
+                    class="opacity-25"
+                    cx="12"
+                    cy="12"
+                    r="10"
+                    stroke="currentColor"
+                    stroke-width="4"
+                  ></circle>
+                  <path
+                    class="opacity-75"
+                    fill="currentColor"
+                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                  ></path>
+                </svg>
+                <span id="register-lab-button-text">Register Lab</span>
+              </button>
+              <button
+                id="close-register-modal-button"
+                type="button"
+                class="mt-3 inline-flex w-full justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-base font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 sm:mt-0 sm:w-auto sm:text-sm"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+    <!-- End Modal -->
+
+    <!--
+      5. Import the JavaScript module
+      This file will contain all the logic for this page.
+    -->
+    <script src="js/dashboard.js" type="module"></script>
+  </body>
+</html>

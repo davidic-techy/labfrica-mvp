@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-gray-100">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lab Portal - Labfrica</title>
+    <!-- 1. Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      // 2. Configure Tailwind with brand colors
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Inter", "sans-serif"],
+            },
+            colors: {
+              "brand-green": "#008751",
+            },
+          },
+        },
+      };
+    </script>
+    <!-- 3. Pre-load "Inter" font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="h-full font-sans">
+    <!--
+      *************************************************
+      * AUTH GUARD
+      * This script runs first. It checks if the user
+      * is logged in as 'LAB'. If not, it
+      * redirects them to the login page.
+      *************************************************
+    -->
+    <script type="module">
+      // 1. Get token from localStorage
+      const token = localStorage.getItem("token");
+
+      // 2. Helper function to parse JWT
+      function decodeToken(token) {
+        try {
+          const payload = token.split(".")[1];
+          return JSON.parse(atob(payload));
+        } catch (e) {
+          return null;
+        }
+      }
+
+      // 3. Check token and role
+      if (!token) {
+        // No token found, redirect
+        // FIX: Removed './' from the URL.
+        window.location.href = "index.html";
+      } else {
+        const user = decodeToken(token);
+        // *** CRITICAL: Check for 'LAB' role ***
+        if (!user || user.role !== "LAB") {
+          // Token is invalid or user is not 'LAB'
+          localStorage.removeItem("token"); // Clear bad token
+          // FIX: Removed './' from the URL.
+          window.location.href = "index.html";
+        }
+      }
+      // If all checks pass, the page continues to load.
+    </script>
+
+    <div class="min-h-full">
+      <!-- Header Navigation -->
+      <nav class="bg-white shadow-md">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div class="flex h-16 items-center justify-between">
+            <!-- Left Side: Logo/Title -->
+            <div class="flex items-center">
+              <div class="flex-shrink-0">
+                <h1 class="text-2xl font-bold text-brand-green">
+                  Labfrica Lab Portal
+                  <!-- JS will insert the lab name here -->
+                  <span
+                    id="lab-name-header"
+                    class="text-xl text-gray-700"
+                  ></span>
+                </h1>
+              </div>
+            </div>
+            <!-- Right Side: Logout Button -->
+            <div class="ml-4 flex items-center md:ml-6">
+              <button
+                id="logout-button"
+                type="button"
+                class="rounded-md bg-brand-green px-4 py-2 text-sm font-medium text-white hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
+              >
+                Log Out
+              </button>
+            </div>
+          </div>
+        </div>
+      </nav>
+
+      <!-- Main Content Area -->
+      <main class="py-10">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <!-- Main Grid: Form (Left) and Table (Right) -->
+          <div class="grid grid-cols-1 gap-6 lg:grid-cols-5">
+            <!-- Column 1: Submit Result Form -->
+            <div class="lg:col-span-2">
+              <div class="overflow-hidden rounded-xl bg-white shadow-xl">
+                <div class="p-6">
+                  <h3 class="text-lg font-medium leading-6 text-gray-900">
+                    Submit New Test Result
+                  </h3>
+                  <p class="mt-1 text-sm text-gray-500">
+                    Enter the patient data and result to submit to the national
+                    network.
+                  </p>
+
+                  <form id="submit-result-form" class="mt-6 space-y-4">
+                    <!-- Form Error Message -->
+                    <div
+                      id="submit-error-message"
+                      class="hidden p-3 text-sm text-red-700 bg-red-100 rounded-md"
+                    ></div>
+
+                    <!-- Patient Identifier -->
+                    <div>
+                      <label
+                        for="patient-id"
+                        class="block text-sm font-medium text-gray-700"
+                        >Patient Identifier</label
+                      >
+                      <input
+                        type="text"
+                        name="patient-id"
+                        id="patient-id"
+                        required
+                        placeholder="e.g., P00123"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500"
+                      />
+                    </div>
+
+                    <!-- Test Type -->
+                    <div>
+                      <label
+                        for="test-type"
+                        class="block text-sm font-medium text-gray-700"
+                        >Test Type</label
+                      >
+                      <select
+                        id="test-type"
+                        name="test-type"
+                        required
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500"
+                      >
+                        <option value="" disabled selected>
+                          Select a test...
+                        </option>
+                        <option value="Malaria RDT">Malaria RDT</option>
+                        <option value="Typhoid">Typhoid</option>
+                        <option value="COVID-19">COVID-19</option>
+                        <option value="HIV">HIV</option>
+                        <option value="Hepatitis B">Hepatitis B</option>
+                      </select>
+                    </div>
+
+                    <!-- Test Result -->
+                    <div>
+                      <label
+                        for="test-result"
+                        class="block text-sm font-medium text-gray-700"
+                        >Result</label
+                      >
+                      <select
+                        id="test-result"
+                        name="test-result"
+                        required
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500"
+                      >
+                        <option value="" disabled selected>
+                          Select a result...
+                        </option>
+                        <option value="Positive">Positive</option>
+                        <option value="Negative">Negative</option>
+                      </select>
+                    </div>
+
+                    <!-- Notes -->
+                    <div>
+                      <label
+                        for="test-notes"
+                        class="block text-sm font-medium text-gray-700"
+                        >Notes (Optional)</label
+                      >
+                      <textarea
+                        id="test-notes"
+                        name="test-notes"
+                        rows="3"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500"
+                        placeholder="e.g., Sample was hemolyzed."
+                      ></textarea>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <div>
+                      <button
+                        id="submit-result-button"
+                        type="submit"
+                        class="w-full flex justify-center items-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-brand-green hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:opacity-50"
+                      >
+                        <!-- Loading Spinner (Hidden) -->
+                        <svg
+                          id="submit-spinner"
+                          class="hidden animate-spin -ml-1 mr-3 h-5 w-5 text-white"
+                          xmlns="http://www.w3.org/2000/svg"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                        >
+                          <circle
+                            class="opacity-25"
+                            cx="12"
+                            cy="12"
+                            r="10"
+                            stroke="currentColor"
+                            stroke-width="4"
+                          ></circle>
+                          <path
+                            class="opacity-75"
+                            fill="currentColor"
+                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                          ></path>
+                        </svg>
+                        <span id="submit-button-text">Submit Result</span>
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+
+            <!-- Column 2: My Submission History -->
+            <div class="lg:col-span-3">
+              <div class="overflow-hidden rounded-xl bg-white shadow-xl">
+                <div class="p-6">
+                  <h3 class="text-lg font-medium text-gray-900">
+                    My Submission History
+                  </h3>
+
+                  <!-- Loading State -->
+                  <div
+                    id="history-loading-spinner"
+                    class="flex items-center justify-center py-12"
+                  >
+                    <svg
+                      class="animate-spin h-8 w-8 text-brand-green"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <circle
+                        class="opacity-25"
+                        cx="12"
+                        cy="12"
+                        r="10"
+                        stroke="currentColor"
+                        stroke-width="4"
+                      ></circle>
+                      <path
+                        class="opacity-75"
+                        fill="currentColor"
+                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                      ></path>
+                    </svg>
+                    <p class="ml-3 text-gray-700">Loading history...</p>
+                  </div>
+
+                  <!-- Table (hidden until loaded) -->
+                  <div
+                    id="history-table-container"
+                    class="mt-4 flow-root hidden"
+                  >
+                    <table class="min-w-full divide-y divide-gray-200">
+                      <thead class="bg-gray-50">
+                        <tr>
+                          <th
+                            scope="col"
+                            class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500"
+                          >
+                            Patient ID
+                          </th>
+                          <th
+                            scope="col"
+                            class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500"
+                          >
+                            Test Type
+                          </th>
+                          <th
+                            scope="col"
+                            class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500"
+                          >
+                            Result
+                          </th>
+                          <th
+                            scope="col"
+                            class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500"
+                          >
+                            Submitted
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody
+                        id="results-table-body"
+                        class="divide-y divide-gray-200 bg-white"
+                      >
+                        <!-- JS will insert rows here -->
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!--
+      4. Import the JavaScript module
+      This file will contain all the logic for this page.
+    -->
+    <script src="js/lab.js" type="module"></script>
+  </body>
+</html>

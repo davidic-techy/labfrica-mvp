@@ -1,0 +1,50 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  role         Role      @default(USER)
+  lab          Lab?      @relation(fields: [labId], references: [id])
+  labId        String?   @unique
+  createdAt    DateTime  @default(now())
+  testResults  TestResult[]
+}
+
+model Lab {
+  id          String    @id @default(uuid())
+  name        String
+  region      String
+  city        String
+  latitude    Float
+  longitude   Float
+  user        User?
+  testResults TestResult[]
+  createdAt   DateTime  @default(now())
+}
+
+model TestResult {
+  id                String   @id @default(uuid())
+  patientIdentifier String
+  testType          String
+  result            String
+  notes             String?
+  lab               Lab      @relation(fields: [labId], references: [id])
+  labId             String
+  submittedBy       User     @relation(fields: [submittedById], references: [id])
+  submittedById     String
+  createdAt         DateTime @default(now())
+}
+
+enum Role {
+  USER
+  LAB
+  MINISTRY
+}
