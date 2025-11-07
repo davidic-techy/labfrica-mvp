@@ -13,7 +13,7 @@
 // 1. --- Configuration ---
 
 // The base URL of our backend API
-const API_BASE_URL = "http://localhost:5000/api/v1";
+const API_BASE_URL = "https://labfrica-mvp.onrender.com/api/v1";
 
 // 2. --- DOM Element Selection ---
 // We select all elements we need to interact with at the top.
